@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+
+# Secrets: only commit the .example files
+.env
+.env.*
+!.env.example
+
+# Logs and OS/editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.claude/

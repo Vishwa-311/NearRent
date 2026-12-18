@@ -1,0 +1,31 @@
+# Render Blueprint for the API (Dashboard -> New -> Blueprint, pick this repo).
+# The frontend is deployed separately on Vercel (root directory: client).
+services:
+  - type: web
+    name: lena-dena-api
+    runtime: node
+    plan: free
+    rootDir: server
+    # --omit=dev skips test tooling (vitest, mongodb-memory-server) in production.
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      # Secrets: Render asks for these when the Blueprint is created. Never commit them.
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      # Your Vercel URL, e.g. https://lena-dena.vercel.app (no trailing slash).
+      - key: CLIENT_ORIGIN
+        sync: false
+      # Google OAuth client ID (same value as VITE_GOOGLE_CLIENT_ID on Vercel).
+      - key: GOOGLE_CLIENT_ID
+        sync: false
