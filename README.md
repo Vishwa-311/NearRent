@@ -1,45 +1,47 @@
-# Lena-Dena: Rental Marketplace
+# NearRent: Hyperlocal Rental Marketplace
 
-**Lena-Dena is a peer-to-peer rental marketplace built with the MERN stack.** People own expensive things they rarely use: a DSLR for one trip, a drill for one shelf, a tent for one weekend. On Lena-Dena, owners list those items with a daily price, and renters book them for specific dates. Owners accept or decline each request, the system guarantees an item is never double-booked, and renters review an item after returning it.
+**NearRent is a hyperlocal peer-to-peer rental marketplace built with the MERN stack.** People own expensive equipment they rarely use — cameras, power tools, medical equipment, electronics, home appliances, and event gear. On NearRent, owners list items with location coordinates, flexible daily/weekly/monthly rates, and refundable security deposits, while nearby renters discover products within a 2 km or 5 km radius, check availability, book pickup-only dates without double-booking, and leave verified reviews.
 
-![Browse page: search bar, category row and listings](docs/screenshots/browse.jpg)
+![Browse page: hero, location search, category row and listings](docs/screenshots/browse.jpg)
 
 ## Features and functionality
 
 | Area | What you can do |
 |---|---|
 | **Accounts** | Sign up with Google (verified emails only), log in with Google or email and password, edit your profile (phone and city required) |
-| **Listings** | List an item with up to 5 photos; edit, pause or delete it |
-| **Browse** | Search by keyword and city, pick a category, filter by price, sort (newest, price, top rated), paginate |
-| **Bookings** | Pick dates on an availability calendar, see the total, send a request; the owner accepts or declines; cancel; mark as returned |
-| **Dashboard** | Requests to answer, items out on rent, upcoming rentals, earnings, per-listing stats |
-| **Reviews** | Rate a completed rental 1–5 stars, once; ratings drive "Top rated" |
-| **Notifications** | A bell with an unread count for every booking and review event |
-| **Responsive UI** | Works on phones and desktops; sky-blue and white theme built on a single hue |
+| **Hyperlocal discovery** | Default **Ambarnath, Maharashtra** service area, browser GPS detection (**Use my location**), debounced OpenStreetMap Nominatim location search, **2 km / 5 km** radius filtering via MongoDB `$geoNear`, distance labels (`X.X km away`), and explicit **Expand Nearby Search** alternatives |
+| **Listings** | List an item with up to 5 WebP photos, GeoJSON `[longitude, latitude]` coordinates, daily/weekly/monthly rental pricing, and a refundable security deposit; edit, pause, or delete listings |
+| **Browse** | Search by keyword (matching titles, descriptions, and category labels), pick a category, filter by price, sort (`distance`, `newest`, `price_asc`, `price_desc`, `rating`), and paginate within the selected radius |
+| **Bookings** | Pick dates on an availability calendar, preview optimal daily/weekly/monthly pricing + separate refundable deposit (recomputed authoritatively on the server), send pickup-only requests, accept/decline, cancel, and mark returned |
+| **Dashboard** | Owner & renter workspace showing pending requests, upcoming bookings, rental revenue (excluding refundable deposits), items out on rent, and per-listing status & earnings |
+| **Reviews** | Rate a completed rental 1–5 stars, once; ratings update atomically and drive "Top rated" |
+| **Notifications** | Notification bell with unread badge for booking requests, acceptances/declines, cancellations, return reminders, and new reviews |
+| **Responsive UI** | Works cleanly across mobile, tablet, and desktop viewports with a sky-blue and neutral marketplace theme |
 
 ### Authentication
-- **Sign-up is through Google only**, so every new account has an email address Google has verified; nobody can register a made-up address. The browser gets a signed ID token from Google's button and the API verifies it with Google's library (signature, expiry, issuer and that it was issued for this app's client ID) and also requires Google's `email_verified` flag. There is no email + password sign-up route
-- The first Google sign-in creates the account (name, email and photo from Google; no password). Returning users are matched by their Google account id, so changing their Gmail address doesn't lock them out. An existing email + password account with the same address is linked instead of duplicated
-- Existing accounts can still log in with email and password (e.g. the demo accounts); Google-only accounts get the same "incorrect email or password" message there and see no "Change password" form
-- Passwords hashed with bcrypt; stateless JWT auth (`Authorization: Bearer`, 7-day expiry) on protected API routes and protected React routes. After login you return to the page you were trying to open
-- Validation with zod on the server, mirrored on the client for instant feedback
-- **Hardened after a Code0 security review** (see [CODE0_LOG.md](CODE0_LOG.md)):
+- **Sign-up is through Google only**, so every new account has an email address Google has verified; nobody can register a made-up address. The browser gets a signed ID token from Google's button and the API verifies it with Google's library (signature, expiry, issuer, and audience matching this app's client ID) and requires Google's `email_verified` flag. There is no email + password sign-up route.
+- The first Google sign-in creates the account (name, email, and photo from Google; no password). Returning users are matched by their Google account id, so changing their Gmail address doesn't lock them out. An existing email + password account with the same address is linked instead of duplicated.
+- Existing password-enabled accounts (e.g. seeded demo accounts) can log in with email and password; Google-only accounts receive the same generic `"incorrect email or password"` message there and see no "Change password" form.
+- Passwords hashed with bcrypt; stateless JWT auth (`Authorization: Bearer`, 7-day expiry) on protected API and React routes. After login you return to the page you were trying to open.
+- Validation with Zod on the server, mirrored on the client for instant feedback.
+- **Hardened after Code0 security audits** (see [CODE0_LOG.md](CODE0_LOG.md) and [docs/codezero-activity-3.md](docs/codezero-activity-3.md)):
   - changing your password revokes all older tokens (`tokenVersion` in the JWT);
   - passwords are checked against bcrypt's 72-**byte** limit;
   - password changes are rate-limited per account;
   - `JWT_SECRET` must be at least 32 characters.
-- Login gives an identical message *and* response time for an unknown email and a wrong password, so accounts can't be discovered through login; login is rate-limited per IP
+- Login gives an identical message and timing behaviour for an unknown email and a wrong password so accounts cannot be enumerated; login is rate-limited per IP.
 
-### Listings and browsing
-- Title, description, category, condition, daily price (₹), city, up to 5 photos with instant previews and a chosen cover photo
-- Photos are resized server-side to max 1200 px WebP with EXIF (e.g. GPS) stripped; files that aren't real images are rejected even if renamed
-- Only the owner can change a listing, and only with photos they uploaded themselves
-- A search bar for what you want and where, a scrollable row of categories with icons, and a Filters panel for price range and sort order
-- Search, filters and sorting are stored in the URL (`/?q=tent&category=outdoor&sort=price_asc`), so results are shareable and survive refresh
+### Listings, geolocation, and browsing
+- Title, description, category, condition, flexible pricing (`pricePerDay`, optional `weeklyPrice` and `monthlyPrice`, and optional `securityDeposit`), city, optional GeoJSON `location` (`{ type: "Point", coordinates: [longitude, latitude] }`) indexed with MongoDB `2dsphere`, and up to 5 photos with instant previews.
+- Photos are resized server-side to max 1200 px WebP with EXIF (e.g. GPS) stripped; non-image files are rejected even if renamed.
+- Only the owner can change a listing, and only with photos they uploaded themselves.
+- **Hyperlocal discovery:** Defaults to **Ambarnath, Maharashtra** (`19.1825, 73.1926`) unless the user chooses **Use my location** (browser Geolocation + Nominatim reverse geocoding) or enters a location manually via OpenStreetMap Nominatim autocomplete. Service-area rules are centralized in `server/src/config/serviceArea.js` and `client/src/config/serviceArea.js`.
+- **2 km / 5 km radius search & Nearby Alternatives:** Powered by MongoDB `$geoNear` (`maxDistance`, `distanceField`, `query` pre-filtering). Products without valid coordinates stay visible in the owner's dashboard and are safely excluded from geospatial results. When zero listings match inside the selected radius, an **Expand Nearby Search** button lets users explicitly load farther alternatives without mixing them into primary results.
+- Search, filters, location, and radius are stored in the URL (`/?q=camera&radiusKm=2`), validated on read, and survive refreshes and browser navigation.
 
-### Bookings
-- **Availability calendar:** booked days are struck through and past days disabled; a range can't cross booked days or exceed 30 days
-- **Server-side pricing:** the client shows `days × price/day` as a preview; the server recomputes it from its own copy of the price and snapshots it on the booking
+### Bookings and flexible pricing
+- **Availability calendar:** Booked days are struck through and past days disabled; a date range cannot cross booked days or exceed 30 days.
+- **Server-side flexible pricing:** `calculatePrice()` in `server/src/utils/pricing.js` (mirrored on the client for preview) computes the lowest valid combination of the owner's entered daily, weekly, and monthly rates without inventing unconfigured discounts, and tracks refundable `securityDeposit` separately from rental revenue (`totalPrice`). Client-supplied totals are never trusted.
 - **Lifecycle:** `pending → accepted → completed`, or `rejected` / `cancelled`, defined in one transition table in [`booking.service.js`](server/src/services/booking.service.js):
 
   | From | To | Who | Rule |
@@ -49,41 +51,39 @@
   | accepted | cancelled | owner or renter | only before the start date |
   | accepted | completed | owner ("mark as returned") | only once the rental has started |
 
-- **No double bookings, even when two actions happen at the same moment.** Accepting runs in a MongoDB transaction that re-checks for overlaps *and* writes to the item, so two simultaneous acceptances conflict and MongoDB retries one, which then sees the clash. A test fires two accepts at once and expects exactly one to win; with the protection removed, that test fails. Creating a request uses the same mechanism, so a double-click can't create duplicate requests (a bug found by Code0)
-- Accepting a request automatically declines other pending requests for overlapping dates, and tells those renters why
-- Dates are calendar days (`YYYY-MM-DD`, both ends inclusive: 14–16 Dec = 3 days) stored at UTC midnight, so they never shift with time zones; "today" is India time
-- Email and phone are only shared between renter and owner once a booking is accepted
-- Listings with pending or upcoming bookings can't be deleted (pause instead); booking history keeps the item title if a listing is deleted later
+- **No double bookings, even when two actions happen at the same moment.** Accepting runs in a MongoDB transaction that re-checks for overlaps and increments `bookingVersion` on the item, so two simultaneous acceptances conflict and MongoDB retries one, which then sees the clash. Creating a request uses the same mechanism so a double-click cannot create duplicate requests.
+- Accepting a request automatically declines other pending requests for overlapping dates and notifies those renters.
+- Dates are calendar days (`YYYY-MM-DD`, both ends inclusive: 14–16 Dec = 3 days) stored at UTC midnight so they never shift across time zones; "today" uses India time.
+- Contact details (email and phone) are shared between renter and owner only once a booking is accepted; all rentals are pickup-only.
+- Listings with pending or upcoming bookings cannot be deleted (pause instead); booking history preserves the item title and price snapshots if a listing is edited or deleted later.
 
 ### Dashboard
-- Where you land after logging in, covering both sides of the marketplace: requests to answer, upcoming bookings on your items, earnings (completed) plus confirmed income, your own upcoming rentals
-- Action lists: **Needs your response** (accept/decline inline), **Out on rent** (flagged *overdue* after the end date; mark as returned), **Your upcoming rentals**
-- A listings table with per-item pending/upcoming counts and earnings, plus edit and pause; it turns into stacked cards on mobile
-- One request (`GET /api/dashboard`); counts and sums are computed by MongoDB aggregation pipelines (`$group` + `$cond`) rather than by loading every booking into Node
+- Owner & renter overview in one request (`GET /api/dashboard`): pending pickup requests, upcoming bookings on your items, rental revenue earned and expected (excluding refundable security deposits), and your own upcoming rentals.
+- Action lists: **Needs your response** (accept/decline inline), **Out on rent** (flagged *overdue* after the end date; mark as returned), and **Your upcoming rentals**.
+- Listings table with `Active` / `Paused` / `Location needed` badges, daily/weekly/monthly pricing & deposit display, per-item pending/upcoming/earned stats, and responsive stacked cards on mobile. Counts and totals are computed with MongoDB aggregation pipelines (`$group` + `$cond`).
 
 ### Reviews
-- Only the renter of a **completed** rental can review it, once, so every review comes from someone who actually used the item
-- Item pages show the average, the count and the reviews (newest first, "show more" paging)
-- Saving the review, marking the booking reviewed and updating the item's average happen in one transaction. MongoDB updates the average itself in one atomic operation (`newAvg = (avg × count + rating) / (count + 1)`), so simultaneous reviews can't overwrite each other. A unique index on `booking` is the final guard against double reviews
-- The star picker is built on radio buttons, so it works with the keyboard and screen readers
+- Only the renter of a **completed** rental can review it, once, ensuring every review comes from a verified rental.
+- Item pages show average rating, review count, and newest-first reviews with pagination.
+- Saving the review, marking the booking reviewed, and updating the item's average happen in one MongoDB transaction (`newAvg = (avg × count + rating) / (count + 1)`), guarded by a unique index on `booking`.
 
 ### Notifications
-- A bell in the navbar with an unread badge and a dropdown of the latest 20; clicking one opens the right page and marks it read
-- Sent for: new request (owner); accepted / declined / auto-declined (renter); cancelled (the other side); returned, with a nudge to review (renter); new review (owner)
-- Saved **in the same transaction as the change they describe**, so a change that rolls back never leaves a notification behind
-- The badge polls one indexed count every 30 s, only while the tab is visible; MongoDB deletes notifications after 90 days (TTL index)
+- Bell icon in the navbar with an unread badge and dropdown of the latest 20 events.
+- Sent inside the same MongoDB transaction as the state change for new requests, acceptances, declines, auto-declines, cancellations, return completion nudges, and new reviews.
+- Polled every 30 s while the tab is visible; MongoDB automatically deletes notifications after 90 days (TTL index).
 
 ## Technologies used
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 19, Vite, React Router 7, Axios, plain CSS with design tokens, lucide-react icons, Plus Jakarta Sans (self-hosted with Fontsource) |
+| Frontend | React 19, Vite 8, React Router 7, Axios, plain CSS with design tokens, Lucide React icons, Plus Jakarta Sans (self-hosted with Fontsource) |
 | Backend | Node.js 20+, Express 5 |
-| Database | MongoDB Atlas with Mongoose (transactions, aggregation, TTL index) |
-| Auth & validation | Google Identity Services + google-auth-library (sign-up and sign-in), JWT, bcryptjs, zod, express-rate-limit |
-| Uploads | multer (memory storage), sharp |
-| Testing | Vitest, Supertest, mongodb-memory-server (in-memory replica set) |
-| Tooling | oxlint, concurrently |
+| Database | MongoDB Atlas with Mongoose (GeoJSON `2dsphere` index, `$geoNear` aggregation, multi-document transactions, TTL index) |
+| Geolocation & Maps | Browser Geolocation API, OpenStreetMap Nominatim (rate-limited search & reverse geocoding with attribution) |
+| Auth & validation | Google Identity Services + `google-auth-library`, JWT (`jsonwebtoken`), `bcryptjs`, Zod, `express-rate-limit` |
+| Uploads | Multer (memory storage), Sharp (WebP resize + EXIF strip) |
+| Testing | Vitest, Supertest, `mongodb-memory-server` (in-memory replica set), Node built-in test runner (`node --test`) |
+| Tooling | Oxlint, Concurrently |
 | Hosting | Render (API), Vercel (frontend), MongoDB Atlas (database) |
 
 ## Application architecture
@@ -92,6 +92,7 @@
 flowchart LR
   subgraph Browser
     UI["React SPA<br/>pages + components"] --> AX["axios client<br/>adds JWT, handles 401"]
+    UI --> NOM["OpenStreetMap Nominatim<br/>autocomplete & reverse geocode"]
   end
   AX -- "/api (JSON)" --> R
   subgraph "Express API"
@@ -101,12 +102,12 @@ flowchart LR
     S --> M[Mongoose models]
     C --> M
   end
-  M --> DB[("MongoDB Atlas<br/>replica set")]
+  M --> DB[("MongoDB Atlas<br/>replica set + 2dsphere")]
 ```
 
-- **Routes** map URLs to handlers; **middleware** authenticates, validates (zod) and rate-limits before a handler runs; **controllers** handle HTTP; **services** hold logic shared across endpoints and anything that needs a transaction (booking rules, ratings, notifications)
-- **Errors** are thrown as `ApiError` and turned into one JSON shape by a central error handler; Express 5 forwards async errors automatically
-- **Frontend:** one file of API calls per feature in `client/src/api`, auth state in a React context, pages per route, shared UI in `components/`. Pages use a "derived loading" pattern (each response remembers which request it answers), which avoids stale data when navigating quickly
+- **Routes** map URLs to handlers; **middleware** authenticates, validates (Zod), and rate-limits before a handler runs; **controllers** handle HTTP & geospatial aggregation; **services** hold shared business logic and transactional operations (booking rules, pricing, ratings, notifications).
+- **Errors** are thrown as `ApiError` and formatted into one consistent JSON envelope by a central error handler; Express 5 forwards async errors automatically.
+- **Frontend:** Feature-scoped API modules in `client/src/api`, centralized service-area config in `client/src/config/serviceArea.js`, auth state in React context, route pages in `client/src/pages/`, shared UI in `client/src/components/`, and a "derived loading" `useLoader` hook that ignores stale responses during fast filter or radius changes.
 
 ### Data model
 
@@ -121,6 +122,10 @@ erDiagram
   ITEM {
     string title
     number pricePerDay
+    number weeklyPrice
+    number monthlyPrice
+    number securityDeposit
+    object location
     bool isActive
     number ratingAverage
     number ratingCount
@@ -129,6 +134,7 @@ erDiagram
     date startDate
     date endDate
     number totalPrice
+    number securityDeposit
     string status
     string itemTitle
   }
@@ -138,29 +144,35 @@ erDiagram
   }
 ```
 
-A booking stores its own copy of the owner, item title and price, so history stays correct if the listing changes or is deleted.
+A booking stores its own snapshot of the owner, item title, rental charges, and refundable security deposit so rental history stays accurate even if the listing changes or is deleted later.
 
 ### Project structure
 
 ```
-lena-dena/
+NearRent/
 ├── client/src/
-│   ├── api/            # axios instance + one file of API calls per feature
-│   ├── components/     # layout, items, bookings, reviews, ui
+│   ├── api/            # axios instance, Nominatim geocoding, and feature API modules
+│   ├── components/     # layout, items, location, bookings, reviews, ui
+│   ├── config/         # centralized hyperlocal service-area configuration
 │   ├── context/, hooks/
-│   ├── pages/          # one component per route
-│   └── utils/          # dates, formatting, validation (mirrors the server rules)
+│   ├── pages/          # one component per route (Browse, ItemDetails, ItemForm, Dashboard, etc.)
+│   └── utils/          # dates, pricing, formatting, validation (mirrors server rules)
+├── client/tests/       # location & pricing unit tests (node --test)
 ├── server/
 │   ├── src/
-│   │   ├── config/     # env validation, DB connection
+│   │   ├── config/     # env validation, DB connection, service-area config
 │   │   ├── routes/ → middleware/ → controllers/ → services/ → models/
-│   │   ├── validators/ # zod schemas for bodies, queries, params
+│   │   ├── validators/ # Zod schemas for bodies, queries, params
 │   │   ├── constants/, utils/
 │   │   ├── app.js      # builds the Express app (imported by tests)
 │   │   └── server.js   # connects to MongoDB, then listens
-│   ├── scripts/        # seed.js (demo data), attach-seed-photos.js, seed-images/ (photos + CREDITS.md)
-│   └── tests/          # API tests
-├── docs/screenshots/
+│   ├── scripts/        # seed.js, attach-seed-photos.js, backfill-item-locations.js, seed-images/
+│   └── tests/          # Vitest + Supertest API integration tests
+├── docs/
+│   ├── screenshots/    # UI screenshots for documentation
+│   ├── codezero-activity-1.md
+│   ├── codezero-activity-2.md
+│   └── codezero-activity-3.md
 └── CODE0_LOG.md        # Code0 activities, verification and outcomes
 ```
 
@@ -168,27 +180,27 @@ lena-dena/
 
 ### Prerequisites
 - Node.js 20.6 or newer
-- A MongoDB connection string: a free MongoDB Atlas cluster, or a local `mongod` running as a replica set (bookings use transactions)
+- A MongoDB connection string: a free MongoDB Atlas cluster, or a local `mongod` running as a replica set (bookings and reviews use transactions)
 
 ### Install and configure
 ```bash
-git clone https://github.com/Khushimushi/lena-dena.git
-cd lena-dena
+git clone https://github.com/Vishwa-311/NearRent.git
+cd NearRent
 npm run install:all
 cp server/.env.example server/.env.development
 ```
 Set `MONGO_URI` and `JWT_SECRET` (at least 32 characters) in `server/.env.development`. `npm run dev` loads that file; `npm start` loads `server/.env.production` if it exists (on a host such as Render, set the variables in its dashboard instead).
 
 ### Google sign-in
-Sign-up needs a Google OAuth client ID (free). Without one the app still runs and email + password login works, but the Google button shows "not set up".
+Sign-up needs a Google OAuth client ID (free). Without one the app still runs and email + password login works for seeded accounts, while the Google button shows a friendly unavailable notice.
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project.
-2. Open **Google Auth Platform**. Under **Branding**, enter the app name and support email. Under **Audience**, choose **External** and click **Publish app**; while it's in "Testing", only listed test users can sign in. The app only asks for name, email and photo, which need no Google review.
-3. Under **Clients**, create a client of type **Web application**. Add these **Authorized JavaScript origins**: `http://localhost`, `http://localhost:5173` and your deployed frontend URL (e.g. `https://lena-dena-ten.vercel.app`). No redirect URIs are needed.
-4. Put the client ID (it ends in `.apps.googleusercontent.com`) in two places. It's public, not a secret:
-   - `GOOGLE_CLIENT_ID` in `server/.env.development` (the API checks tokens were issued for it)
+2. Open **Google Auth Platform**. Under **Branding**, enter the app name, support email, homepage URL, privacy policy link, and authorised domain. Under **Audience**, choose **External** and click **Publish app** (or add test users while in Testing).
+3. Under **Clients**, create a client of type **Web application**. Add these **Authorized JavaScript origins**: `http://localhost`, `http://localhost:5173`, and your deployed frontend URL (`https://nearent.vercel.app`). No redirect URIs are needed.
+4. Put the client ID (it ends in `.apps.googleusercontent.com`) in two places (it is public, not a secret):
+   - `GOOGLE_CLIENT_ID` in `server/.env.development`
    - `VITE_GOOGLE_CLIENT_ID` in `client/.env.development.local` (copy `client/.env.example`)
 
-   In production, set the same value as `GOOGLE_CLIENT_ID` on Render and `VITE_GOOGLE_CLIENT_ID` on Vercel, then redeploy the frontend (Vite builds the value into the bundle).
+   In production, set `GOOGLE_CLIENT_ID` on Render and `VITE_GOOGLE_CLIENT_ID` + `VITE_API_URL` (`https://lena-dena-api-gk51.onrender.com/api`) on Vercel, then redeploy the frontend so Vite builds them into the bundle.
 
 ### Run
 ```bash
@@ -197,17 +209,22 @@ npm run dev
 - Frontend: http://localhost:5173
 - API: http://localhost:5000/api/health
 
-### Demo data (optional)
+### Demo data & location backfill (optional)
 ```bash
 npm run seed --prefix server
 ```
-Creates 3 demo accounts, 12 listings (each with a real photo) and 9 reviewed past rentals. Re-running only replaces the demo accounts' listings, bookings and reviews; it refuses to run against production without `--force`.
+Creates 3 demo accounts, 12 listings (each with a real photo), and 9 reviewed past rentals. Re-running only replaces the demo accounts' listings, bookings, and reviews; it refuses to run against production without `--force`.
 
-To add the photos to demo listings that were seeded before they existed, without deleting anything:
+To add photos to demo listings without deleting anything:
 ```bash
 npm run seed:photos --prefix server
 ```
 The photos are openly licensed images from Wikimedia Commons; authors and licences are in [`server/scripts/seed-images/CREDITS.md`](server/scripts/seed-images/CREDITS.md).
+
+For existing databases migrating to GeoJSON `location` fields, inspect legacy records safely without fabricating coordinates using:
+```bash
+node server/scripts/backfill-item-locations.js
+```
 
 ## Screenshots
 
@@ -223,29 +240,27 @@ The photos are openly licensed images from Wikimedia Commons; authors and licenc
 
 ## AI development experience
 
-Two AI tools were used, in different roles.
+I used the **Code0 VS Code extension** throughout development in structured, read-only and review-first workflows — mapping the full-stack architecture before making changes, tracing user flows end-to-end across React/Express/MongoDB, running senior-level security and maintainability audits, generating edge-case test suites, and hunting concurrency bugs.
 
-**Code0 (VS Code extension), as an independent reviewer and tester.** I used its Chat specialists (Security Reviewer, Test Writer, Bug Hunter, PR Reviewer) at four milestones, mostly in report-only mode, with every file write and command approved by hand on a free OpenRouter model. Each activity is written up in the log book, **[CODE0_LOG.md](https://github.com/Khushimushi/lena-dena/blob/main/CODE0_LOG.md)**, with:
-- the exact prompt;
-- what Code0 found;
-- what I verified independently (reproducing bugs with tests, mutation checks, reading the cited code);
-- what I accepted, changed or rejected, and why;
-- the commit that came out of it.
+Every Code0 report was verified independently against the source files (`git status` checks on read-only passes, reproducing concurrency/security issues with failing tests first, checking exact schema/middleware behaviour, and verifying automated test runs). Where Code0 flagged an issue or proposed an approach (such as token revocation, duplicate booking requests, or security backlog priorities), each change was evaluated against the project's architecture and hosting constraints rather than applied blindly.
 
-**Claude Code (Anthropic), as a pair programmer.** It was used to plan the milestones, propose designs, write and explain the code feature by feature, run the tests and check each feature in a browser. Decisions on scope and trade-offs were mine (for example: cutting payments, storing photos in MongoDB, polling instead of WebSockets), and I reviewed and committed each milestone myself.
-
-**What I learned:** AI output was treated like a colleague's pull request. Its claims were reproduced before being acted on, its tests had to fail against broken code before they were trusted, and its suggestions were weighed against the design rather than applied as given. Code0 was strongest at spotting patterns (a check-then-act race, missing rate limits) and weakest at writing reliable tests and at "no issues found" verdicts, which needed the most checking.
+Detailed write-ups for each pass are documented in:
+- [docs/codezero-activity-1.md](https://github.com/Vishwa-311/NearRent/blob/main/docs/codezero-activity-1.md) — Repository Architecture & Codebase Mapping
+- [docs/codezero-activity-2.md](https://github.com/Vishwa-311/NearRent/blob/main/docs/codezero-activity-2.md) — End-to-End Feature Trace (Rental Booking Flow)
+- [docs/codezero-activity-3.md](https://github.com/Vishwa-311/NearRent/blob/main/docs/codezero-activity-3.md) — Senior-Level Technical Code Review & Severity Audit
+- [CODE0_LOG.md](https://github.com/Vishwa-311/NearRent/blob/main/CODE0_LOG.md) — Milestone Code0 security, test, bug-hunt, and PR review logs
 
 ## Tasks where Code0 was used
 
-Four tasks, each documented in full in the [log book](https://github.com/Khushimushi/lena-dena/blob/main/CODE0_LOG.md):
+Five concrete development tasks where Code0 was used and independently verified:
 
-| # | Task | Code0 feature | What happened | Commit |
+| # | Task | Code0 feature / role | What happened | Reference |
 |---|---|---|---|---|
-| 1 | [Security review of authentication](https://github.com/Khushimushi/lena-dena/blob/main/CODE0_LOG.md#activity-1-security-review-of-authentication) | Security Reviewer | 8 findings. 5 fixed test-first, including a HIGH: old tokens stayed valid after a password change. 1 deferred, 1 accepted, 1 rejected with reasons. I fixed HIGH-1 with a `tokenVersion` counter instead of Code0's timestamp suggestion. | `e456c15` |
-| 2 | [Edge-case tests for listings and uploads](https://github.com/Khushimushi/lena-dena/blob/main/CODE0_LOG.md#activity-2-edge-case-tests-for-listings-and-image-uploads) | Test Writer | 15 tests added (34 → 49). Needed 3 drafts: the first had 5 of 12 broken or redundant tests (non-existent imports, wrong expectations). A mutation check proved the final tests catch real regressions. | `1d5eaaa` |
-| 3 | [Bug hunt on bookings](https://github.com/Khushimushi/lena-dena/blob/main/CODE0_LOG.md#activity-3-bug-hunter-on-the-booking-feature-milestone-4) | Bug Hunter | Found a **real race condition**: a double-submit created duplicate requests. Reproduced 9/10 times and fixed with a transaction. Rejected Code0's suggested unique index, which would have blocked legitimate bookings for different dates. | `ad62ac9` |
-| 4 | [Pre-submission PR review (41 files)](https://github.com/Khushimushi/lena-dena/blob/main/CODE0_LOG.md#activity-4-pr-review-of-everything-built-after-activity-3) | PR Reviewer | Code0 said "ready to merge" twice. Round 1 cited files that don't exist and labelled guesses as confirmed; after pushback round 2 was accurate, but **still missed a real race** in the notification badge, which I found, reproduced and fixed. | `da7b893` |
+| 1 | **Repository architecture & codebase mapping** | Codebase exploration (read-only) | Mapped the dual-process `client/` and `server/` entry points, Vite `/api` proxy, 9 Express route modules, middleware pipeline, all 6 Mongoose schemas/indexes, and React hooks/pages without altering any source files. | [codezero-activity-1.md](https://github.com/Vishwa-311/NearRent/blob/main/docs/codezero-activity-1.md) |
+| 2 | **End-to-end rental booking flow trace** | Code Graph & feature mapping | Traced creating a booking from `ItemDetailsPage` / `BookingPanel` and `calculateRentalPricing()` through Axios and `booking.routes.js` into `createBookingRequest()` (`bookingVersion` concurrency check, overlap check, atomic `Booking` + `Notification` transaction, and `409` recovery). | [codezero-activity-2.md](https://github.com/Vishwa-311/NearRent/blob/main/docs/codezero-activity-2.md) |
+| 3 | **Senior technical code review & severity audit** | Senior Engineer code review | Audited validation, MongoDB operations, error handling, auth, and frontend state; produced 7 severity-ranked findings (2 High, 3 Medium, 2 Low) plus remediation criteria while keeping source files untouched. | [codezero-activity-3.md](https://github.com/Vishwa-311/NearRent/blob/main/docs/codezero-activity-3.md) |
+| 4 | **Security review of authentication & edge-case tests** | Security Reviewer & Test Writer | Flagged missing token invalidation on password change (`tokenVersion` fix), 72-byte bcrypt limit, and missing per-account password-change rate limiting; assisted in drafting `items.edge.test.js` (15 edge-case tests). | [CODE0_LOG.md](https://github.com/Vishwa-311/NearRent/blob/main/CODE0_LOG.md#activity-1-security-review-of-authentication) |
+| 5 | **Concurrency bug hunt on bookings** | Bug Hunter | Identified a race condition where double-submitting a booking request could create duplicate pending bookings; reproduced 9/10 times and verified a transactional fix (`bookings.bugs.test.js`). | [CODE0_LOG.md](https://github.com/Vishwa-311/NearRent/blob/main/CODE0_LOG.md#activity-3-bug-hunter-on-the-booking-feature-milestone-4) |
 
 ## Testing
 
@@ -253,7 +268,7 @@ Four tasks, each documented in full in the [log book](https://github.com/Khushim
 npm test --prefix server
 ```
 
-**111 API tests in 9 files**, all passing. They run with Vitest + Supertest against an in-memory MongoDB replica set, so they're fast, repeatable and never touch a real database.
+**163 API & service tests across 11 files**, all passing via Vitest + Supertest against an in-memory MongoDB replica set (`mongodb-memory-server`):
 
 | File | Tests | Covers |
 |---|---|---|
@@ -261,47 +276,42 @@ npm test --prefix server
 | `google.test.js` | 11 | Google sign-up, returning users, account linking, simultaneous first sign-in, rejected tokens, Google-only accounts |
 | `items.test.js` | 17 | uploads, CRUD, ownership, search, filters, sorting, pagination, paused listings |
 | `items.edge.test.js` | 15 | upload limits, PATCH ownership, price and pagination edges *(written with Code0)* |
+| `items.geo.test.js` | 32 | GeoJSON `[lng, lat]` validation, `2dsphere` queries, 2 km / 5 km radius filtering, Ambarnath service area, Expand Nearby Search, legacy null-location handling, category/multi-word keyword search, pagination |
+| `pricing.test.js` | 20 | daily/weekly/monthly pricing optimizer, separate refundable `securityDeposit`, server-side booking verification, dashboard revenue isolation |
 | `bookings.test.js` | 17 | pricing, date validation, overlaps, transitions, **simultaneous accepts**, privacy, delete protection |
 | `bookings.bugs.test.js` | 16 | **duplicate-request race**, date helpers, non-overlapping concurrent accepts *(Code0 bug hunt)* |
 | `dashboard.test.js` | 6 | aggregated stats, action lists, data isolation between users |
 | `reviews.test.js` | 7 | completed-only, renter-only, averages, **simultaneous double submit** |
 | `notifications.test.js` | 6 | every event, read/unread, users only see their own |
 
-**How the tests were checked to catch real bugs** (a test that only ever passes proves little):
-- For the most important tests, the protecting code was **removed temporarily to confirm the test then fails** (race-safe accepting, PATCH image ownership), then restored
-- Security fixes were written **test-first**: each regression test failed against the old code before the fix
-- Concurrency tests were run repeatedly, not just once (e.g. the duplicate-request race reproduced in 9/10 runs before the fix and 0/5 after)
-- Every feature was also checked end to end in a browser against MongoDB Atlas
-
-Frontend checks: `npm run lint --prefix client` (oxlint) and `npm run build --prefix client`. There are no automated UI tests (see limitations).
+Frontend checks (all passing):
+```bash
+node --test client/tests/location.test.js client/tests/pricing.test.js
+npm run lint --prefix client
+npm run build --prefix client
+```
+- **Client unit tests:** 14 passed across `location.test.js` and `pricing.test.js` (service-area rules, URL coordinate parsing, Nominatim client, `LocationSelector`, flexible pricing display & helper).
+- **Linter (`oxlint`) & build (`vite build`):** 0 warnings, 0 errors, clean production bundle.
 
 ## Known limitations
-- **JWT in `localStorage`:** an XSS bug could read the token. Mitigations: React escapes rendered text, the code has no `dangerouslySetInnerHTML`/`eval`, and a password change revokes old tokens. An httpOnly cookie would be safer but needs `SameSite=None` cross-site cookies between Vercel and Render, which browsers increasingly block.
-- **Sign-up requires a Google account.** People without one can't join; supporting them would need an email-verification flow (sending codes or links), which is out of scope.
-- Accounts created with email and password **before** Google sign-up was added (e.g. the demo accounts) were never email-verified. If someone later signs in with Google using the same address, the accounts are linked and the old password keeps working.
-- The Google sign-in itself is covered by tests with Google's token check replaced by a stand-in (it needs Google's servers and a real account); the real check is Google's own library.
-- **No refresh tokens:** sessions end after 7 days.
-- Rate-limit counters are in memory: they reset on restart and aren't shared between server instances.
-- **Photos are stored in MongoDB** (~100–200 KB each after compression), not object storage. That keeps setup to one service and survives redeploys on hosts with temporary disks, but Atlas's free tier (512 MB) limits it to a few thousand photos. Moving to S3/Cloudinary only changes `image.controller.js` and `imageUrl()`.
-- Photos uploaded in the form but never saved to a listing stay in the database (no cleanup job yet).
-- Search uses case-insensitive regex (supports partial words like "cam"), which scans the collection; a large catalogue would need MongoDB Atlas Search.
-- **No payments:** the total is an agreed price; payment and deposit are settled in person.
-- **Requires a MongoDB replica set** for transactions. Atlas always is one; a local `mongod` must run as a single-node replica set (`mongod --replSet rs0`, then `rs.initiate()`).
-- Bookings aren't completed automatically (the owner marks an item returned), and unanswered requests don't expire (the renter can cancel).
-- Reviews can't be edited or deleted, and owners can't review renters.
-- **Notifications are polled, not pushed:** they can take up to 30 s to appear. WebSockets/SSE would be instant, but free hosting tiers sleep idle servers and drop long-lived connections. No email notifications.
-- No automated frontend tests; the UI was verified manually in the browser.
-- **Free-tier hosting:** the API sleeps when idle, so the first visit after a quiet spell takes up to a minute (a banner explains the wait). Atlas has to accept connections from any IP, because Render's free tier has no fixed one.
+- **Hyperlocal coverage:** Currently configured to serve **Ambarnath, Maharashtra** only; searches and listings outside the supported service area are blocked unless expanded in `serviceArea.js`.
+- **JWT in `localStorage`:** An XSS bug could read the token. Mitigations: React escapes rendered text, the code has no `dangerouslySetInnerHTML`/`eval`, and password changes revoke old tokens via `tokenVersion`.
+- **Sign-up requires a Google account:** Supporting non-Google sign-ups would require an email-verification flow.
+- **No refresh tokens:** Sessions expire after 7 days; rate-limit counters are in memory.
+- **Photos are stored in MongoDB** (~100–200 KB each after WebP compression) rather than external object storage, and unattached uploaded images are not automatically garbage-collected.
+- **No online payments:** Rental charges and refundable security deposits are calculated transparently and settled in person at pickup.
+- **Requires a MongoDB replica set** for multi-document transactions (MongoDB Atlas provides this by default).
+- **Notifications are polled** every 30 s while the tab is visible rather than pushed over WebSockets, because free-tier hosting sleeps idle instances.
+- **Free-tier hosting:** Render sleeps after idle periods, so the first request after inactivity can take 30–60 seconds (the app displays a "Waking up the server" notice while waiting).
 
 ## Deployment links
 
 | | Link |
 |---|---|
-| **Live app** (Vercel) | https://lena-dena-ten.vercel.app |
-| **API health check** (Render) | https://lena-dena-api.onrender.com/api/health |
-| **Repository** | https://github.com/Khushimushi/lena-dena |
-| **Code0 log book** | [CODE0_LOG.md](https://github.com/Khushimushi/lena-dena/blob/main/CODE0_LOG.md) |
+| **Live app (Vercel)** | https://nearent.vercel.app |
+| **API health check (Render)** | https://lena-dena-api-gk51.onrender.com/api/health |
+| **GitHub repository** | https://github.com/Vishwa-311/NearRent |
+| **Code0 log book** | [CODE0_LOG.md](https://github.com/Vishwa-311/NearRent/blob/main/CODE0_LOG.md) |
+| **Code0 activity reports** | [Activity 1](https://github.com/Vishwa-311/NearRent/blob/main/docs/codezero-activity-1.md) · [Activity 2](https://github.com/Vishwa-311/NearRent/blob/main/docs/codezero-activity-2.md) · [Activity 3](https://github.com/Vishwa-311/NearRent/blob/main/docs/codezero-activity-3.md) |
 
 The API runs on Render's free tier and sleeps when idle, so the first request after a quiet spell can take up to a minute. The app shows a "Waking up the server" banner while it waits.
-
-**Demo accounts:** `priya@example.com` and `arjun@example.com` (owners), `demo@example.com` (renter). The password for all three is `demo12345`.
