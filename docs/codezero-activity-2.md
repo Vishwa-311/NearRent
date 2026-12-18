@@ -21,3 +21,9 @@ Using Code0's Code Graph and Feature Mapping capabilities, I traced the primary 
 
 # Final Outcome
 I produced a complete, verified end-to-end execution map of the rental booking workflow across 10+ files spanning React, Express, and Mongoose—clarifying concurrency controls, validation boundaries, and error-recovery behavior before making any changes.
+
+<img width="1371" height="958" alt="image" src="https://github.com/user-attachments/assets/0e577fcf-b339-4dc0-9320-412415447d11" />
+<img width="1331" height="958" alt="image" src="https://github.com/user-attachments/assets/b327bb67-8469-40ac-b843-a069504dbbb3" />
+
+
+
