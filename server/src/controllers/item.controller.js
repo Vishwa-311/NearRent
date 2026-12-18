@@ -33,11 +33,27 @@ export function getCategories(req, res) {
   res.json({ success: true, data: { categories: CATEGORIES, conditions: CONDITIONS } });
 }
 
+function matchingCategoryValues(pattern) {
+  return CATEGORIES.filter((c) => pattern.test(c.value) || pattern.test(c.label)).map((c) => c.value);
+}
+
+function buildTokenMatch(token) {
+  const pattern = new RegExp(escapeRegex(token), 'i');
+  const clauses = [{ title: pattern }, { description: pattern }];
+  const matchedCategories = matchingCategoryValues(pattern);
+  if (matchedCategories.length > 0) {
+    clauses.push({ category: { $in: matchedCategories } });
+  }
+  return { $or: clauses };
+}
+
 function buildItemFilter({ q, category, city, minPrice, maxPrice }) {
   const filter = { isActive: true };
-  if (q) {
-    const pattern = new RegExp(escapeRegex(q), 'i');
-    filter.$or = [{ title: pattern }, { description: pattern }];
+  const tokens = String(q || '').trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 1) {
+    filter.$or = buildTokenMatch(tokens[0]).$or;
+  } else if (tokens.length > 1) {
+    filter.$and = tokens.map(buildTokenMatch);
   }
   if (category) filter.category = category;
   if (city) filter.city = new RegExp(escapeRegex(city), 'i');
@@ -61,7 +77,11 @@ function buildGeoMatchFilter({ q, category, city, minPrice, maxPrice, excludeIds
   const matchFilter = buildItemFilter({ q, category, minPrice, maxPrice });
   const supportedCity = supportedCityRegex();
   if (city) {
-    matchFilter.$and = [{ city: new RegExp(escapeRegex(city), 'i') }, { city: supportedCity }];
+    matchFilter.$and = [
+      ...(matchFilter.$and || []),
+      { city: new RegExp(escapeRegex(city), 'i') },
+      { city: supportedCity },
+    ];
   } else {
     matchFilter.city = supportedCity;
   }

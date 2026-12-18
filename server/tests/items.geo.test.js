@@ -590,4 +590,36 @@ describe('GET /api/items/nearby-alternatives', () => {
     expect(page3.status).toBe(200);
     expect(page3.body.data.items).toEqual([]);
   });
+
+  it('matches category names and multi-word queries when searching by keyword', async () => {
+    const owner = await createUser({ email: 'cam-owner@example.com', name: 'Cam Owner' });
+    await api()
+      .post('/api/items')
+      .set(authHeader(owner.token))
+      .send(
+        validItem({
+          title: 'Canon Cam 360',
+          description: 'Great condition 360 unit',
+          category: 'cameras',
+          city: 'Ambernath',
+          location: { type: 'Point', coordinates: [73.195843, 19.191567] },
+        })
+      );
+
+    const single = await api().get('/api/items').query({ lat: 19.1825, lng: 73.1926, radiusKm: 2, q: 'camera' });
+    expect(single.status).toBe(200);
+    expect(single.body.data.items.map((i) => i.title)).toEqual(['Canon Cam 360']);
+
+    const multi = await api()
+      .get('/api/items')
+      .query({ lat: 19.1825, lng: 73.1926, radiusKm: 5, q: 'canon camera' });
+    expect(multi.status).toBe(200);
+    expect(multi.body.data.items.map((i) => i.title)).toEqual(['Canon Cam 360']);
+
+    const mismatch = await api()
+      .get('/api/items')
+      .query({ lat: 19.1825, lng: 73.1926, radiusKm: 5, q: 'camera', category: 'tools' });
+    expect(mismatch.status).toBe(200);
+    expect(mismatch.body.data.items).toEqual([]);
+  });
 });
