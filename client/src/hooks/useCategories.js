@@ -14,7 +14,9 @@ export function useCategories() {
       cached = null; // allow a retry on the next mount
       throw err;
     });
-    cached.then((result) => !ignore && setData(result)).catch(() => {});
+    cached.then((result) => {
+      if (!ignore && Array.isArray(result?.categories)) setData(result);
+    }).catch(() => {});
     return () => {
       ignore = true;
     };

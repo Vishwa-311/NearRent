@@ -27,7 +27,18 @@ api.interceptors.request.use((config) => {
 // forget it and tell the AuthProvider to log the user out.
 // Login/register failures are also 401/400, but they carry no token, so skip those.
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (
+      response.config?.responseType !== 'blob' &&
+      typeof response.data === 'string' &&
+      response.data.trimStart().startsWith('<')
+    ) {
+      return Promise.reject(
+        new Error('API returned HTML instead of JSON. Check VITE_API_URL configuration.')
+      );
+    }
+    return response;
+  },
   (error) => {
     const hadToken = Boolean(error.config?.headers?.Authorization);
     if (error.response?.status === 401 && hadToken) {

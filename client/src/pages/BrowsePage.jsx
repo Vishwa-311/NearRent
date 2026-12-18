@@ -75,7 +75,7 @@ export default function BrowsePage() {
   const { data, error, loading } = useLoader(requestKey, () =>
     fetchItems(Object.fromEntries(new URLSearchParams(requestKey)))
   );
-  const { items, pagination } = (!loading && data) || { items: [], pagination: null };
+  const { items = [], pagination = null } = (!loading && data && Array.isArray(data.items) && data) || {};
   const backendSupported = data?.serviceArea ? data.serviceArea.supported : serviceArea.supported;
   const configuredExpandedRadiusKm = data?.serviceArea?.expandedRadiusKm;
 
@@ -348,7 +348,7 @@ export default function BrowsePage() {
               <ItemCard key={item._id} item={item} categoryLabel={labelFor(item.category)} />
             ))}
           </div>
-          <Pagination page={page} pages={pagination.pages} onChange={goToPage} />
+          {pagination && <Pagination page={page} pages={pagination.pages} onChange={goToPage} />}
         </>
       )}
     </section>
